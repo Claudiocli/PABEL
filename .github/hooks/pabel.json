@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "command": "\"C:\\Users\\user\\OneDrive - ACME CORP EMEA\\Desktop\\Projects\\PABEL\\server\\.venv\\Scripts\\python.exe\" -m pabel_connector.hook vscode",
+        "windows": "& \"C:\\Users\\user\\OneDrive - ACME CORP EMEA\\Desktop\\Projects\\PABEL\\server\\.venv\\Scripts\\python.exe\" -m pabel_connector.hook vscode",
+        "timeout": 200
+      }
+    ]
+  }
+}
