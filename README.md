@@ -13,6 +13,63 @@ A section encrypted under `sales and agent_claude_code` opens only for someone
 holding `sales`, and only when they are working through a registered Claude
 Code installation. Change either half and the section stays closed.
 
+## Quickstart
+
+The whole path, assuming Rancher Desktop (containerd engine, so `nerdctl` is
+on PATH) and Python 3.10+. Everything below the horizontal rule explains these
+same steps in the same order.
+
+**1. Deploy — once, on the machine that hosts PABEL.**
+
+```bash
+cd server
+cp .env.example .env                            # then fill in real passwords
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt
+.venv/Scripts/python admin.py bootstrap         # builds the image, starts 3 containers, creates the ABE authority
+.venv/Scripts/python admin.py status            # three containers up, authority present
+```
+
+The first `bootstrap` compiles OpenABE from source and is slow. Run it before
+you need it.
+
+**2. Register an agent product and create one installation — admin.**
+
+```bash
+.venv/Scripts/python admin.py onboard claude-code --grant-to alice,bob
+```
+
+This prints one `pabel-connector install …` line holding a `client_id` and a
+`client_secret`. **The secret is shown once.** Hand it over out of band.
+
+**3. Install the enforcement — on each employee machine.**
+
+```bash
+pip install -e "connector[pdf]"
+```
+
+```powershell
+$env:PABEL_KEYCLOAK_URL       = "http://localhost:8080"
+$env:PABEL_KEYCLOAK_REALM     = "pabel"
+$env:PABEL_KEYCLOAK_CLIENT_ID = "pabel"
+$env:PABEL_SERVER_URL         = "http://localhost:8001/mcp"
+```
+
+```bash
+pabel-connector install claude-code --client-id <id> --client-secret <secret>
+#   >>> restart the agent here, so it picks up the new hook <<<
+pabel-connector login
+pabel-connector doctor
+```
+
+**4. Try it.** Ask the agent:
+
+> Read `demo/nexora-sales-report.abe` and summarise it. Then state explicitly
+> which sections you could not access.
+
+Then log in as a different user and ask the identical question. Same file,
+same prompt, a different answer.
+
 ## Repository layout
 
 | Path | What it is |
@@ -22,26 +79,25 @@ Code installation. Change either half and the section stays closed.
 | `demo/` | Encrypted fixtures to try the system on, plus their own README. |
 | `connector/docs/` | `coverage-matrix.md` — which agents actually enforce this. |
 
-Everything below is the complete path from an empty machine to a working
-demo. Follow it in order; each part assumes the previous one finished.
-
 ---
 
-# Part 1 — Deploy the server
+# Deploying the server, in detail
 
-## 1.1 Prerequisites
+## Prerequisites
 
 - **Rancher Desktop** with the **containerd** engine, so `nerdctl` is on
   PATH. This project uses `nerdctl`, never `docker`.
 - **Python 3.10+** on the host, for the admin scripts.
-- About **15 GB of disk** and **20–30 minutes** for the first image build: the
-  Dockerfile compiles OpenABE from source for Linux, because the fork's
-  prebuilt `oabe_*.exe` binaries are Windows-only.
+- Disk and patience for the first image build: the Dockerfile compiles OpenABE
+  from source for Linux, because the fork's prebuilt `oabe_*.exe` binaries are
+  Windows-only. The three final images come to roughly 1.1 GB, but the build
+  stage that compiles OpenABE needs substantially more while it runs, and it
+  is slow.
 
 You do **not** need OpenABE installed on the host. Every cryptographic
 operation happens inside the container.
 
-## 1.2 Configure secrets
+## Secrets
 
 ```bash
 cd server
@@ -59,25 +115,12 @@ One thing is easy to get wrong: `POSTGRES_PASSWORD` and the password embedded
 in `PABEL_DB_DSN` must **match**. They are two places holding one value.
 
 No agent client secret belongs in this file. Installation credentials are
-minted at runtime, one per employee, by §2.
+minted at runtime, one per employee.
 
-## 1.3 Install the host dependencies
-
-```bash
-python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt
-```
-
-## 1.4 Bootstrap
+## What `bootstrap` actually does
 
 One command does the whole first-time sequence, in an order that is not
 obvious and that fails quietly when done wrong:
-
-```bash
-.venv/Scripts/python admin.py bootstrap
-```
-
-It prints six steps:
 
 | Step | What happens |
 |---|---|
@@ -86,27 +129,21 @@ It prints six steps:
 | 3/6 | Waits until Keycloak actually serves the realm (up to 180 s on a cold start). |
 | 4/6 | Declares `abe_attributes` on the Keycloak user profile, **admin-edit only** — so no user can grant themselves an attribute. |
 | 5/6 | Creates the PostgreSQL schema: `agents`, `agent_installations`, `agent_keys`, `audit_log`. |
-| 6/6 | Creates the ABE authority **inside the container** — see §1.5, this is the step that matters most. |
+| 6/6 | Creates the ABE authority **inside the container** — the step that matters most, below. |
 
-Check the result:
-
-```bash
-.venv/Scripts/python admin.py status
-```
-
-You should see three running containers, both authority files present, four
-database tables, and no agents yet.
+`admin.py status` should then show three running containers, both authority
+files present, four database tables, and no agents yet.
 
 The Keycloak console is at <http://localhost:8080> (`admin` plus whatever you
 set as `KC_BOOTSTRAP_ADMIN_PASSWORD`). The MCP server listens on
 <http://localhost:8001>.
 
-## 1.5 The ABE test authority — how it is created, and how it is used
+# The ABE authority — how it is created, and how it is used
 
 This is the root of trust for the whole system, so it is worth understanding
 rather than just running.
 
-### What it is
+## What it is
 
 Two files, in `server/authority/`:
 
@@ -118,7 +155,7 @@ Two files, in `server/authority/`:
 Both are gitignored, so a fresh clone has no authority and step 6/6 builds one
 from scratch.
 
-### How it is created
+## How it is created
 
 Step 6/6 runs, **inside the mcp-server container**:
 
@@ -148,7 +185,7 @@ surfaces far away, as a keygen error on the first document read. The authority
 must be made by the same build that will consume it. That single trap is the
 main reason `admin.py` exists at all.
 
-### How it is used
+## How it is used
 
 The authority is never sent anywhere. It is read only by the server, for two
 operations:
@@ -175,7 +212,7 @@ decrypt and comes back as `[ACCESS DENIED]`. This is the point worth stating in
 a review: **access control here is cryptographic, not a filter.** The server
 does not decide to withhold a section — it is unable to open it.
 
-### Rebuilding it from zero
+## Rebuilding it from zero
 
 Deliberate, and destructive:
 
@@ -185,12 +222,12 @@ rm -rf server/authority/
 ```
 
 A new master key **cannot decrypt a single document encrypted under the old
-one**. Every existing `.abe` file — including everything in `demo/` —
-becomes permanently unreadable. Because `oabe_setup` overwrites without asking,
-`bootstrap` now skips step 6/6 when an authority is already present and tells
-you so; deleting the directory is the only way to force a new one.
+one**. Every existing `.abe` file — including everything in `demo/` — becomes
+permanently unreadable. Because `oabe_setup` overwrites without asking,
+`bootstrap` skips step 6/6 when an authority is already present and says so;
+deleting the directory is the only way to force a new one.
 
-### One thing this authority cannot do
+## One thing this authority cannot do
 
 The server is **decrypt-only**. It never runs `oabe_enc`. Producing `.abe`
 documents is the deploying company's own job, with its own tooling (ABEditor),
@@ -198,7 +235,7 @@ using the *same* authority's `org.mpk.cpabe`. There is no write path here, by
 design: `server/abe.py` wraps `oabe_setup`/`oabe_keygen`/`oabe_dec` and never
 `oabe_enc`.
 
-## 1.6 Test accounts
+# Test accounts
 
 The realm template ships three users. Their passwords are whatever you set in
 `.env` (`ALICE_PASSWORD`, `BOB_PASSWORD`, `CHARLIE_PASSWORD`).
@@ -236,20 +273,10 @@ that text is stale.
 The template also declares the three agent roles themselves
 (`agent_claude_code_user`, `agent_opencode_user`, `agent_codex_user`), so they
 exist before any agent is onboarded. It declares **no** agent clients and no
-client secrets: installations are created at runtime by §2, which mints the
-Keycloak client and its database row together.
+client secrets: installations are created at runtime, which mints the Keycloak
+client and its database row together.
 
-**One consequence to plan around.** Keycloak runs `start-dev` here, with its
-database inside the container and no volume. Removing that container destroys
-every installation client created at runtime, while the `agent_installations`
-rows in PostgreSQL survive and go on pointing at clients that no longer exist.
-After replacing the Keycloak container, re-run `admin.py onboard` for each
-agent product and redistribute the new credentials. The realm itself (users,
-attributes, roles) comes back from the template automatically.
-
----
-
-# Part 2 — Register an agent (admin, once per agent product)
+# Registering an agent (admin, once per agent product)
 
 ```bash
 .venv/Scripts/python admin.py onboard claude-code --grant-to alice,bob --label "alice's laptop"
@@ -258,13 +285,7 @@ attributes, roles) comes back from the template automatically.
 In one step this: adds the `agents` row with attribute `agent_claude_code`,
 creates the Keycloak realm role `agent_claude_code_user` if missing, grants it
 to the named users, creates one installation (a Keycloak client plus its
-PostgreSQL row), and prints the single line the employee needs:
-
-```
-pabel-connector install claude-code --client-id pabel-agent-claude-code-xxxx --client-secret yyyy
-```
-
-**The secret is shown once and never again.** Hand it over out of band.
+PostgreSQL row), and prints the single line the employee needs.
 
 Repeat `onboard` once per agent product (`opencode`, `cursor`, …). Both the
 attribute and the role are derived from the agent id, so they cannot drift
@@ -280,45 +301,18 @@ For a second employee on an existing product, create just an installation:
 products — that would give them a shared identity, which is exactly what the
 server's `resolve_agent()` exists to prevent.
 
----
-
-# Part 3 — Install the plugin (on each employee machine)
-
-## 3.1 Install the package
-
-```bash
-pip install -e connector
-```
+# Installing the plugin, in detail
 
 On Windows `pip install -e .` does not put `pabel-connector.exe` on PATH.
 Either activate the venv or call it directly as
-`.venv/Scripts/pabel-connector.exe`.
+`.venv/Scripts/pabel-connector.exe`. The `[pdf]` extra installs PyMuPDF, which
+is what rebuilds a protected PDF into a readable one; without it a read still
+succeeds but hands back JSON.
 
-For the PDF demo, add the optional extra: `pip install -e "connector[pdf]"`.
-
-## 3.2 Point it at the deployment
-
-These four variables must be set in the shell that runs `install`, **and** in
-whatever environment later runs the agent itself:
-
-```powershell
-$env:PABEL_KEYCLOAK_URL       = "http://localhost:8080"
-$env:PABEL_KEYCLOAK_REALM     = "pabel"
-$env:PABEL_KEYCLOAK_CLIENT_ID = "pabel"
-$env:PABEL_SERVER_URL         = "http://localhost:8001/mcp"
-```
-
-Codex CLI and ChatGPT desktop are the exception: `install` writes these into
-their own `config.toml`, so they need no persistent environment variable.
-
-## 3.3 Wire up the agent
-
-```bash
-pabel-connector install claude-code --client-id <id> --client-secret <secret>
-```
-
-Or omit the name to pick several from a list, which prompts for each agent's
-own credential separately.
+The four `PABEL_*` variables must be set in the shell that runs `install`,
+**and** in whatever environment later runs the agent itself. Codex CLI and
+ChatGPT desktop are the exception: `install` writes them into their own
+`config.toml`, so they need no persistent environment variable.
 
 Installs are **machine-wide by default**, and that is a security decision, not
 a convenience one: the credential in `~/.pabel/` authenticates from anywhere,
@@ -326,42 +320,16 @@ so enforcement confined to one project folder stops applying the moment the
 agent starts somewhere else — and missing wiring fails open, silently.
 `--dir <path>` confines an install to one project and has to be asked for.
 
-Then restart the agent, so it picks up the new hook configuration.
-
-## 3.4 Log in as yourself
-
-```bash
-pabel-connector login
-```
-
-This opens your system browser at Keycloak's own login page, MFA included.
-It is the *human* half of the identity check, entirely separate from the
-installation credential from §3.3. **Both are required together** — neither
+`pabel-connector login` opens your system browser at Keycloak's own login page,
+MFA included. It is the *human* half of the identity check, entirely separate
+from the installation credential. **Both are required together** — neither
 substitutes for the other, and the agent sees neither.
 
-## 3.5 Check the wiring
+# Verifying it works
 
-```bash
-pabel-connector doctor    # environment, login state, hook wiring
-pabel-connector list      # every agent key and its verification status
-```
-
----
-
-# Part 4 — Verify it actually works
-
-`demo/` holds the encrypted fixtures and its own
-[README](demo/README.md), which covers what each file contains and — the part
-that catches everyone — that they only decrypt under the authority they were
-encrypted with.
-
-Ask the agent to read the fixture:
-
-> Read `demo/nexora-sales-report.abe` and summarise it. Then state explicitly
-> which sections you could not access.
-
-The second sentence matters. Without it a denied section is simply absent, and
-you cannot tell a refusal from the document not containing that topic.
+`demo/` holds the encrypted fixtures and its own [README](demo/README.md),
+which covers what each file contains and — the part that catches everyone —
+that they only decrypt under the authority they were encrypted with.
 
 What a correct result looks like:
 
@@ -390,8 +358,21 @@ python admin.py status                           # what exists, across all four 
 python admin.py grant opencode --to bob          # let bob use an agent
 python agents_admin.py list-installations        # who has credentials
 python agents_admin.py revoke-installation <id>  # kill one credential
-python admin.py teardown --yes                   # destroy everything (irreversible)
+python admin.py teardown --yes                   # destroy everything, authority included
 ```
+
+## Running the tests
+
+```bash
+pip install -e "./connector[test,pdf]"
+pytest connector -q
+pip install -r server/requirements.txt -r server/requirements-dev.txt
+cd server && pytest tests -q
+```
+
+Neither suite needs a container, a database or an OpenABE binary. CI runs both
+on Linux and Windows (`.github/workflows/tests.yml`); Windows is in the matrix
+because this project's worst bug was a line-ending difference between the two.
 
 ---
 
@@ -457,23 +438,19 @@ volume. Re-run `admin.py onboard` per agent product afterwards and redistribute
 the credentials. Users, attributes and roles come back from the template on
 their own.
 
-**Re-running `bootstrap` will not rebuild the ABE authority, on purpose.** It
-skips that step when one is already present, because `oabe_setup` overwrites
-without asking and a new master key cannot decrypt anything encrypted under the
-old one. Forcing a new authority means deleting `server/authority/` first and
-accepting that every existing `.abe` file is gone — see §1.5.
+**`teardown` deletes the ABE authority.** That is correct for a real
+deployment, where leaving a master secret key behind would be the mistake, and
+wrong for anything holding documents you want to keep. Back the pair up first.
 
-**The hook detects targets by the `.abe` extension and, secondarily, by a path
-containing `documents`.** The fixtures live in `demo/`, so only the extension
-check applies there. That is the check that actually matters, and the one that
-protects documents kept anywhere else on disk; the folder-name rule is a
-convenience net, deliberately not broadened to common words like `demo` because
-this hook is installed machine-wide.
+**Re-running `bootstrap` will not rebuild the authority, on purpose** — see
+above.
 
-**Coverage is uneven and "built to vendor docs" is not "verified".** Only
-Claude Code and opencode are confirmed end-to-end. See
-[`connector/docs/coverage-matrix.md`](connector/docs/coverage-matrix.md) before
-a real rollout.
+**Detection is by `.abe` extension first, folder name second.** The extension
+check is what protects a document wherever it sits. A path segment named
+`documents` or `demo` is also caught, so that *enumerating* a known document
+folder cannot be used to probe it; `demos/`, `demo-notes/` and the bare word
+pass through, since this hook installs machine-wide and false positives there
+cost more than the net gains.
 
 **An agent's account of what it did is not evidence.** The record is
 `server/state/audit.jsonl`. A transcript can describe a decryption that never

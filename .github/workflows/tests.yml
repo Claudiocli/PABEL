@@ -1,0 +1,86 @@
+# Unit tests for both halves of the project. Neither suite needs Keycloak,
+# PostgreSQL, a container or an OpenABE binary: the server tests cover pure
+# logic (token parsing, the .abe format, line-ending normalization, agent
+# resolution) and the connector tests drive installers and the policy core
+# against temporary directories. server/env.py's load() returns silently when
+# there is no .env, which is why no secrets are needed here.
+#
+# Windows is in the matrix deliberately, not for completeness: this project's
+# own development machine is Windows, several installers write
+# Windows-specific hook commands (the PowerShell call operator), and the one
+# bug that cost the most time in this project's history was a line-ending
+# difference between Windows and Linux. A Linux-only CI would not have seen it.
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.11"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.13"}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # First, before any install: it costs a second and fails fast.
+      #
+      # Several documents were deliberately removed from this repository, and
+      # code and docs used to point at them from about 50 places, including
+      # user-facing CLI output. Two separate manual sweeps reported "clean"
+      # wrongly - once because the grep ran from a subdirectory, once because
+      # its --include globs skipped a .ps1 file. This is that check written so
+      # it cannot quietly pass.
+      #
+      # Deliberately not conditioned on one matrix entry: it would then stop
+      # running the moment that entry is renamed, silently, which is the same
+      # class of failure it exists to catch. Four redundant greps are cheaper
+      # than that risk.
+      - name: No references to removed documents
+        shell: bash
+        run: |
+          pattern='phase2-engineering-notes|known-gaps|managed-settings\.md|verification-procedure|harness-test-plans|access-methods-test'
+          # This file is excluded because the pattern above is a literal list
+          # of those names; without it the check always fails on its own
+          # source. git grep exits 1 when nothing matches, which is the pass.
+          if git grep -In -E "$pattern" -- . ':!.github/workflows/tests.yml'; then
+            echo
+            echo "The files above reference a document no longer in this"
+            echo "repository. State the fact inline instead of pointing at it."
+            exit 1
+          fi
+          echo "clean: no references to removed documents"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      # The connector is installed, not just put on sys.path: its tests go
+      # through the real console-script entry points and the real package
+      # metadata, which is where a packaging mistake would show up.
+      - name: Install the connector
+        run: pip install -e "./connector[test,pdf]"
+
+      - name: Connector tests
+        run: pytest connector -q
+
+      - name: Install the server's dependencies
+        run: pip install -r server/requirements.txt -r server/requirements-dev.txt
+
+      # From server/, because these modules are imported as top-level names
+      # (db, env, document) exactly as the running server imports them.
+      - name: Server tests
+        working-directory: server
+        run: pytest tests -q

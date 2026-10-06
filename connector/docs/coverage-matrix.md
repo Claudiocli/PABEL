@@ -49,9 +49,9 @@ nothing depends on it.
 - **UNVERIFIED** - built to current vendor docs, never tried live.
 - **DEGRADED** - a real vendor limitation caps it regardless of testing.
 - **MCP-ONLY** - MCP tool registration exists, but no hook or interception
-  mechanism is confirmed to exist for this product at all - zero enforcement,
-  see `docs/known-gaps.md`.
-- **NO ADAPTER** - documented gap, see `docs/known-gaps.md`.
+  mechanism is confirmed to exist for this product at all - zero enforcement.
+- **NO ADAPTER** - no enforcement and no install action either; the
+  installer module for each says why.
 
 Column notes: **blocking channel** is how a denial travels back - a
 structured JSON field the model reads, or an OS-level signal with a
@@ -144,5 +144,8 @@ Only what doesn't fit a cell above.
   available on Windows**; the desktop app has no interception mechanism on
   any platform. Both get `whoami`/`read_document`/`materialize_document` as
   directly callable tools, and an informational Skill - guidance, not a gate.
-- **Cline / Continue.dev** - see `docs/known-gaps.md` for why neither has any
-  adapter, or any install action at all.
+- **Cline / Continue.dev** - neither has any adapter or install action.
+  Cline's hooks are a JS/TS plugin SDK and are macOS/Linux-only; Continue has
+  no pre-tool-use hook primitive at all, only a static allow/ask/disable
+  policy that cannot substitute a blocked call's content. Each installer
+  module carries the full reasoning.

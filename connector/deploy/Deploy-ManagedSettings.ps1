@@ -5,8 +5,7 @@
   locations on THIS machine.
 
 .DESCRIPTION
-  Two separate files, two separate rules - see connector/docs/managed-settings.md
-  before running this:
+  Two separate files, two separate rules:
 
     - managed-settings.json (hooks: allowManagedHooksOnly/allowManagedPermissionRulesOnly)
       can go either to the registry (GPO/Intune-style) or to a file under
@@ -65,10 +64,10 @@ if (-not (Test-Path $ManagedMcpPath)) {
           "pabel-connector generate-managed-settings --out-dir . --python-path <machine-wide-python>"
 }
 
-# Fail loudly on malformed JSON here rather than deploying it - a malformed
-# managed-settings.json is the one failure mode managed-settings.md calls out
-# as most dangerous (Claude Code silently ignores the whole managed layer and
-# falls back to user/project settings, with no visible error).
+# Fail loudly on malformed JSON here rather than deploying it. This is the
+# most dangerous failure mode there is: Claude Code silently ignores the
+# whole managed layer and falls back to user/project settings, with no
+# visible error, so enforcement disappears while looking healthy.
 $settingsJson = Get-Content $ManagedSettingsPath -Raw
 $null = $settingsJson | ConvertFrom-Json
 $mcpJson = Get-Content $ManagedMcpPath -Raw
@@ -104,5 +103,6 @@ Write-Host "  /status              -> 'Setting sources' must show the managed la
 Write-Host "                          (e.g. (HKLM) or (file)), not just user/project."
 Write-Host "  claude mcp list      -> must show only pabel/pabel-connector."
 Write-Host "  claude mcp add ...   -> must fail with an explicit enterprise-policy error."
-Write-Host "If any of these don't hold, do not consider this deployment complete - see"
-Write-Host "connector/docs/managed-settings.md's 'one failure mode that matters most'."
+Write-Host "If any of these don't hold, do not consider this deployment complete:"
+Write-Host "a managed layer that is not being read fails silently, and enforcement"
+Write-Host "is gone with no error anywhere."
