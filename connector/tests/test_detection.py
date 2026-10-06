@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+import pytest
+
 from pabel_connector.core.detection import (
     find_relayable_file,
     invokes_oabe_binary,
@@ -103,6 +105,11 @@ def test_touches_pabel_credential_store_ignores_unrelated_input():
     assert not touches_pabel_credential_store({"file_path": "/repo/README.md"})
 
 
+@pytest.mark.skipif(os.name != "nt", reason="the bypass this guards is a "
+                    "Windows-only one: os.path.normcase folds / into \\ there, "
+                    "while on POSIX a backslash is an ordinary filename "
+                    "character and the two spellings are genuinely different "
+                    "files, which normcase is right not to conflate")
 def test_touches_pabel_credential_store_matches_a_forward_slash_windows_spelling(monkeypatch):
     """Regression: found live 2026-09 while smoke-testing the opencode
     bridge. `C:/Users/.../.pabel/agent_credentials.json` opens exactly the
@@ -110,7 +117,12 @@ def test_touches_pabel_credential_store_matches_a_forward_slash_windows_spelling
     plain substring comparison only ever matched one spelling - so simply
     asking with forward slashes walked past DENY_CREDENTIAL_ACCESS and handed
     a live agent secret to the model. Same defect class as the
-    pabel_connector/pabel-connector-hook regex gap."""
+    pabel_connector/pabel-connector-hook regex gap.
+
+    Windows-only by necessity, not convenience, and the skip above is the
+    honest form of a fact this test used to hide: it asserted Windows
+    normalization while running on every platform, and passed only because it
+    had never been run on Linux. Adding CI is what surfaced that."""
     monkeypatch.setattr(agent_session, "CREDENTIALS_FILE",
                         r"C:\Users\alice\.pabel\agent_credentials.json")
     assert touches_pabel_credential_store(

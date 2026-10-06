@@ -51,16 +51,39 @@ jobs:
         shell: bash
         run: |
           pattern='phase2-engineering-notes|known-gaps|managed-settings\.md|verification-procedure|harness-test-plans|access-methods-test'
+          # Plain grep, not `git grep`: actions/checkout registers
+          # safe.directory under a temporary HOME that is gone by this step,
+          # so on Windows git reports dubious ownership and exits 128. That
+          # mattered twice over, because `if git grep ...` treats 128 and 1
+          # alike - a broken git would have read as "clean" and passed.
+          #
+          # Hence the explicit three-way branch below. grep's exit codes are
+          # 0 found, 1 not found, 2 error, and only 1 is a pass.
+          #
           # This file is excluded because the pattern above is a literal list
           # of those names; without it the check always fails on its own
-          # source. git grep exits 1 when nothing matches, which is the pass.
-          if git grep -In -E "$pattern" -- . ':!.github/workflows/tests.yml'; then
-            echo
-            echo "The files above reference a document no longer in this"
-            echo "repository. State the fact inline instead of pointing at it."
-            exit 1
-          fi
-          echo "clean: no references to removed documents"
+          # source.
+          set +e
+          grep -rIn -E "$pattern" . \
+            --exclude-dir=.git --exclude-dir=.venv --exclude=tests.yml
+          status=$?
+          set -e
+          case "$status" in
+            0)
+              echo
+              echo "The files above reference a document no longer in this"
+              echo "repository. State the fact inline instead of pointing at it."
+              exit 1
+              ;;
+            1)
+              echo "clean: no references to removed documents"
+              ;;
+            *)
+              echo "grep itself failed (exit $status) - treating as a failure"
+              echo "rather than reporting a clean result it did not establish."
+              exit 1
+              ;;
+          esac
 
       - uses: actions/setup-python@v5
         with:
