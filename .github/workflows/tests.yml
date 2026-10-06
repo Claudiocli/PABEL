@@ -4,8 +4,11 @@
 # Neither suite needs Keycloak, PostgreSQL, a container or an OpenABE binary:
 # the connector tests drive installers and the policy core against temporary
 # directories, and the server tests cover pure logic (token parsing, the .abe
-# format, line-ending normalization, agent resolution). server/env.py's load()
-# returns silently when there is no .env, so no secrets are needed here.
+# format, line-ending normalization, agent resolution).
+#
+# No secrets are needed. The server step does set three non-sensitive
+# configuration values, for the reason given there - which is an import-time
+# requirement, not a connection.
 
 name: tests
 
@@ -39,6 +42,17 @@ jobs:
 
       # From server/, because these modules are imported as top-level names
       # (db, env, document) exactly as the running server imports them.
+      #
+      # The three values below are configuration, not secrets - they are the
+      # non-sensitive half of .env.example, and nothing here connects to
+      # either service. They are needed because core.py instantiates
+      # KeycloakAuth() at module scope, so importing it at all runs
+      # env.require(); without them collection fails before a single test.
+      # Verified with the containers stopped and no .env present.
       - name: Server tests
         working-directory: server
+        env:
+          KEYCLOAK_URL: http://localhost:8080
+          REALM: pabel
+          CLIENT_ID: pabel
         run: python -m pytest tests -q
