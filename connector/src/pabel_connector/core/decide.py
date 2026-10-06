@@ -155,7 +155,7 @@ def decide(call: NormalizedCall, agent_id: str) -> Decision:
     if target is None:
         return _deny_locally(
             DecisionKind.DENY_AMBIGUOUS,
-            "This targets an .abe file or the documents/ folder in a way "
+            "This targets an .abe file or a document folder in a way "
             "that doesn't name one concrete existing file (a directory, a "
             "pattern, or several candidates) - relaying automatically "
             "isn't possible here. Ask for one specific file by name.",

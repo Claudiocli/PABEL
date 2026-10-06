@@ -30,8 +30,8 @@ STATUS_LABELS = {
     "verified": "VERIFIED",
     "unverified": "UNVERIFIED - built to vendor docs, not yet tried against a real install",
     "degraded": "DEGRADED - real vendor limitation, partial coverage only",
-    "gap": "NO ADAPTER - documented gap, see docs/known-gaps.md",
-    "mcp-only": "MCP TOOLS ONLY - no hook, no enforcement (see docs/known-gaps.md)",
+    "gap": "NO ADAPTER - this product has no usable interception mechanism",
+    "mcp-only": "MCP TOOLS ONLY - no hook, no enforcement; tools run only if called",
 }
 
 
@@ -147,9 +147,10 @@ def _install_audit_key(args) -> None:
     path = audit_log.install_public_key(args.audit_public_key)
     print(f"Audit-log public key installed to {path} - PABEL-relevant "
           f"decisions will now also be recorded, encrypted, in "
-          f"{audit_log.LOG_FILE} (see docs/known-gaps.md's "
-          f"\"Client-side audit log\" section for what this does and "
-          f"does not guarantee).")
+          f"{audit_log.LOG_FILE}. This is a confidentiality control, not a "
+          f"tamper-evident one: the process that writes this log can also "
+          f"delete or forge entries in it. The server's own audit trail is "
+          f"the record.")
 
 
 def _parse_selection(raw: str, keys: "list[str]") -> "list[str]":
@@ -464,13 +465,15 @@ def cmd_doctor(args) -> int:
 
 def cmd_generate_managed_settings(args) -> int:
     """Admin-facing, not part of an employee's own `install` - writes the
-    two files connector/docs/managed-settings.md tells an admin to deploy
-    to a managed machine, built from the same source `install()` itself
-    uses so they can't silently drift from what the hook/MCP registration
-    actually expect. Never touches the registry or `C:\\Program
-    Files\\ClaudeCode\\` itself - see deploy/Deploy-ManagedSettings.ps1 for
-    that step, run separately and deliberately by whoever has admin rights
-    on the target machine."""
+    two files an admin deploys to a managed machine
+    (`managed-settings.json`, pinning the hooks with
+    `allowManagedHooksOnly`, and `managed-mcp.json`, taking exclusive
+    control of MCP registration), built from the same source `install()`
+    itself uses so they can't silently drift from what the hook/MCP
+    registration actually expect. Never touches the registry or
+    `C:\\Program Files\\ClaudeCode\\` itself - see
+    deploy/Deploy-ManagedSettings.ps1 for that step, run separately and
+    deliberately by whoever has admin rights on the target machine."""
     out_dir = Path(args.out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     settings_path = out_dir / "managed-settings.json"
@@ -484,17 +487,24 @@ def cmd_generate_managed_settings(args) -> int:
     if not args.python_path:
         print(f"[!!] --python-path not given - used this interpreter's own path "
               f"({sys.executable}). That's almost certainly wrong for a fleet "
-              f"deployment (see managed-settings.md); re-run with "
-              f"--python-path pointing at a machine-wide interpreter every "
-              f"managed device actually has before deploying either file.")
+              f"deployment: a per-developer venv path does not exist on other "
+              f"machines. Re-run with --python-path pointing at a machine-wide "
+              f"interpreter every managed device actually has before deploying "
+              f"either file.")
     print(f"Wrote {settings_path}")
     print(f"Wrote {mcp_path}")
     print("\nNeither file has been deployed anywhere yet. Deploy them with "
           "deploy/Deploy-ManagedSettings.ps1 (run as Administrator on the "
-          "target machine), or manually per connector/docs/managed-settings.md. "
-          "After deploying, verify with `/status` inside Claude Code and "
-          "`claude mcp list` - see that document for what a correct result "
-          "looks like and the one silent-failure mode to check for.")
+          "target machine), or by hand to the registry key "
+          "HKLM\\SOFTWARE\\Policies\\ClaudeCode\\Settings or "
+          "C:\\Program Files\\ClaudeCode\\.")
+    print("\nThen VERIFY from a managed machine, because the worst failure "
+          "mode is silent: invalid JSON makes Claude Code ignore the entire "
+          "managed layer and fall back to the user's own settings, with no "
+          "error anywhere - enforcement just disappears while looking fine. "
+          "Run `/status` inside Claude Code and confirm the managed layer is "
+          "listed as a setting source, and `claude mcp list` shows only "
+          "pabel/pabel-connector.")
     return 0
 
 
@@ -530,8 +540,8 @@ def build_parser() -> argparse.ArgumentParser:
                            help="optional: path to the company-wide audit-log public key "
                                 "(from your admin's `agents_admin.py generate-audit-keypair`) - "
                                 "turns on a local, confidentiality-only encrypted log of "
-                                "PABEL-relevant decisions (see docs/known-gaps.md). Omit to "
-                                "leave this feature off, the default.")
+                                "PABEL-relevant decisions. Omit to leave this feature off, "
+                                "the default.")
     p_install.set_defaults(func=cmd_install)
 
     p_uninstall = sub.add_parser("uninstall", help="remove the PABEL relay hook from an agent")
@@ -560,8 +570,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_managed = sub.add_parser(
         "generate-managed-settings",
-        help="admin-only: generate managed-settings.json/managed-mcp.json for Claude Code "
-             "(see connector/docs/managed-settings.md) - writes files only, deploys nothing")
+        help="admin-only: generate managed-settings.json/managed-mcp.json for Claude Code, "
+             "making the hook and MCP entries non-removable - writes files only, "
+             "deploys nothing")
     p_managed.add_argument("--out-dir", default=".",
                            help="directory to write managed-settings.json/managed-mcp.json into "
                                 "(default: cwd)")

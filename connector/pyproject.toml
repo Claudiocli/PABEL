@@ -13,6 +13,10 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]
+# Only needed to rebuild a protected PDF into a readable one
+# (pabel_client/recompose.py). Deliberately optional: without it a read still
+# succeeds and still returns its JSON, it just does not hand back a PDF.
+pdf = ["pymupdf>=1.24"]
 
 [project.scripts]
 pabel-connector = "pabel_connector.cli.main:main"

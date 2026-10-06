@@ -4,8 +4,7 @@ NOT kept fresh after being written - see the module's own docstring for why
 push). These tests cover exactly what the module actually guarantees: a
 fresh relay call at creation time, and unconditional purge on demand - never
 a refresh-on-access behavior, since that was explicitly rejected in favor of
-"once on disk, it's not our problem anymore" (docs/phase2-engineering-notes.md
-19.3)."""
+"once on disk, it's not our problem anymore"."""
 
 import json
 

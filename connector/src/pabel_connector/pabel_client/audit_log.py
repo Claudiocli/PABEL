@@ -12,7 +12,7 @@ against a *third party* who later gets hold of this file (a stolen laptop,
 a backup, a misconfigured file share), never against the agent it records.
 The one guarantee that DOES hold against the audited agent itself is
 report_denial()'s: never persisting anything locally in the first place.
-See docs/known-gaps.md's "Client-side audit log" section.
+When the two disagree, the server's trail is the record.
 
 Hybrid RSA-OAEP + AES-256-GCM, one company-wide keypair (not one per
 machine - see server/agents_admin.py's generate-audit-keypair): RSA alone

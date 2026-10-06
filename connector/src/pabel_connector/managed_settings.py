@@ -1,9 +1,20 @@
-"""Generates the exact `managed-settings.json`/`managed-mcp.json` content
-`connector/docs/managed-settings.md` tells an admin to deploy - built from
-this package's own `installers.base`/`installers.claude_code` source of
-truth (the same `hook_command()`/`mcp_server_command()` calls `install()`
-itself uses), not hand-typed JSON that could silently drift from what the
-hook/MCP registration actually expect after a future change here.
+"""Generates the exact `managed-settings.json`/`managed-mcp.json` content an
+admin deploys to a managed machine - built from this package's own
+`installers.base`/`installers.claude_code` source of truth (the same
+`hook_command()`/`mcp_server_command()` calls `install()` itself uses), not
+hand-typed JSON that could silently drift from what the hook/MCP
+registration actually expect after a future change here.
+
+Deployment targets, both machine-wide and admin-only:
+`HKLM\\SOFTWARE\\Policies\\ClaudeCode\\Settings` (a string value holding the
+settings JSON) or `C:\\Program Files\\ClaudeCode\\managed-settings.json`, plus
+`C:\\Program Files\\ClaudeCode\\managed-mcp.json`, which cannot be delivered
+through the admin-console channel at all.
+
+The failure mode to verify against: invalid JSON makes Claude Code ignore the
+*entire* managed layer silently, falling back to the user's own settings with
+no error - enforcement disappears while appearing to work. Check `/status`
+inside Claude Code for the managed source after every deployment.
 
 This module only ever *generates* file content, in the current working
 directory or wherever `--out-dir` points - it never writes to a registry
@@ -15,8 +26,10 @@ deliberately left as a manual step the admin runs themselves (see
 never automated" split `server/agents_admin.py` already draws for
 installation credentials.
 
-Claude Code only, same scope as `managed-settings.md` - this is the only
-agent with a confirmed managed-settings mechanism at all.
+Claude Code only - it is the only agent with a confirmed managed-settings
+mechanism at all. VS Code's analogous "Copilot managed settings" channel is
+confirmed to exist but not confirmed to cover hooks specifically, so nothing
+is generated for it rather than guessing.
 """
 
 import sys
@@ -33,8 +46,8 @@ read."""
 def _resolve_python_path(python_path: str = None) -> str:
     """`sys.executable` (this interpreter) is correct for a single
     developer's own `pabel-connector install`, but almost certainly wrong
-    for a fleet-wide managed-settings deployment - see managed-settings.md's
-    "same <path-to-python> caveat" note. Passing `python_path` explicitly is
+    for a fleet-wide managed-settings deployment: a per-developer venv path
+    does not exist on the other machines. Passing `python_path` explicitly is
     the normal case for real deployment; the default is only a convenience
     for previewing the shape of the output, not a value to actually ship."""
     return python_path or sys.executable
@@ -69,9 +82,11 @@ def generate_managed_mcp(python_path: str = None, server_url: str = DEFAULT_SERV
     exactly the two servers `claude_code.install()` itself would have
     registered (`pabel`/`pabel-connector`), same reasoning as
     `generate_managed_settings` above. Deliberately does NOT use the softer
-    `allowedMcpServers` allowlist shape - see managed-settings.md's own
-    section on why (a confirmed, permanently-accepted CLI-flag bypass,
-    `anthropics/claude-code#31508`)."""
+    `allowedMcpServers` allowlist shape: that one has a confirmed CLI-flag
+    bypass (`claude --mcp-config ./other.json --allowedTools "mcp__x__*"`
+    loads an unapproved server anyway), closed upstream as "not planned"
+    rather than queued for a fix - `anthropics/claude-code#31508`. Exclusive
+    control mode is confirmed unaffected."""
     resolved = _resolve_python_path(python_path)
     command, *args = base.mcp_server_command(claude_code.name)
     command = resolved if command == sys.executable else command

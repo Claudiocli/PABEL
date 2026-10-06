@@ -1,10 +1,11 @@
 """VS Code's native agent hooks (Preview).
 
-STATUS: path/schema CONFIRMED (2026-08, checked against
+STATUS: UNRELIABLE. Path and schema CONFIRMED (2026-08, checked against
 code.visualstudio.com/docs/agent-customization/hooks after a real
 first-attempt install was found to not fire at all - see
-docs/phase2-engineering-notes.md and connector/docs/coverage-matrix.md);
-still UNVERIFIED end-to-end against a real Copilot session.
+connector/docs/coverage-matrix.md). One controlled run did block, relay and
+render the correct per-user result; later use could not get the hook to fire
+dependably, so the workflow cannot be enforced through it.
 
 Two real bugs shaped this file, both worth not repeating:
 

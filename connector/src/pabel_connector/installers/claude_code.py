@@ -122,5 +122,5 @@ def install(base_dir: Path, global_: bool = False) -> str:
         f"whoami/read_document/login/materialize_document tools in {mcp_path} "
         f"(always per-project - see this module's docstring for why).\n"
         f"Installed an informational skill (not a security control) to {skill_path}\n"
-        f"(VERIFIED end-to-end - see docs/phase2-engineering-notes.md.)"
+        f"(VERIFIED end-to-end against a real deployed server.)"
     )

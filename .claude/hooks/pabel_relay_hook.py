@@ -12,10 +12,9 @@ model had to read the raw file itself to hand its content to
 read_document), but the project moved past that: the hook itself now does
 the relay, so the model reading raw ciphertext directly is no longer
 necessary, and blocking every access method - not just the CLI binary
-call - is both possible and the actual current design (see
-docs/phase2-engineering-notes.md sec 9-10). This closes that gap for this
-repo's own Claude Code session, matching what the plugin already
-enforces for a real install.
+call - is both possible and the actual current design. This closes that
+gap for this repo's own Claude Code session, matching what the plugin
+already enforces for a real install.
 """
 
 import sys

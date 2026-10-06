@@ -3,14 +3,12 @@
 STATUS: VERIFIED. This is a behavior-identical port of the hook originally
 prototyped and manually tested end-to-end in a standalone Claude Code
 plugin (since removed in favor of installing Claude Code the same way as
-every other agent - see installers/claude_code.py; see
-docs/phase2-engineering-notes.md sec 9 for the verification history: real
-reads/writes/greps/globs/bash-cat against a real deployed server,
-including the two bugs found and fixed - spaced paths and the
+every other agent - see installers/claude_code.py). Verified against a real
+deployed server with real reads/writes/greps/globs/bash-cat, including the
+two bugs that surfaced and were fixed - spaced paths and the
 QUOTED_SEGMENT group-None case - both of which live in core/detection.py
-now, inherited by every adapter). Every other adapter in this package is
-built from vendor documentation only and is explicitly UNVERIFIED until
-tried against a real install - this one is the sole exception.
+now, inherited by every adapter. See docs/coverage-matrix.md for how every
+other adapter compares.
 
 Wire format: stdin is one JSON object `{"tool_name": ..., "tool_input":
 {...}}`; response is JSON on stdout with exit 0 - the model is expected to

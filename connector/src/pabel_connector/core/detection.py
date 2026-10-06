@@ -1,5 +1,5 @@
-"""Detection logic: does a tool call touch an .abe file or the documents/
-folder, and if so, can exactly one concrete file be identified for relay?
+"""Detection logic: does a tool call touch an .abe file or a folder that
+holds them, and if so, can exactly one concrete file be identified for relay?
 
 Agent-agnostic throughout - everything here operates on the serialized
 tool_input, never on any one vendor's field names.
@@ -13,7 +13,39 @@ from pathlib import Path
 from ..pabel_client import agent_session, session
 
 ENCRYPTED_FILE = re.compile(r"(?i)[^\s\"'`]*\.abe\b")
-DOCUMENTS_PATH = re.compile(r"(?i)(^|[\\/])documents([\\/]|$)")
+
+# The secondary net: a call naming one of these folders without naming a
+# concrete file in it (a glob, a listing, `cat <dir>/*`) is caught as
+# ambiguous rather than allowed through. ENCRYPTED_FILE is the check that
+# actually protects a document wherever it sits; this one exists so that
+# *enumerating* a known document folder cannot be used to probe it.
+#
+# `demo` is deliberately included even though it is a common word, and this
+# hook installs machine-wide: the cost is false positives on unrelated demo
+# folders (a denial the human sees, never data loss), and the alternative is
+# that this project's own shipped fixture folder is the one place the net
+# does not cover. Add a folder here only when it is genuinely expected to
+# hold ciphertext.
+#
+# Two shapes, because the name must look like a path segment and not merely
+# appear as a word. `mentions_target()` searches the whole serialized
+# tool_input, so matching a bare "demo" would deny `git commit -m "add
+# demo"` - and a machine-wide hook that noisy gets uninstalled, which costs
+# more than the net gains. So: the folder followed by a separator, or
+# preceded by one.
+#
+# The earlier form, `(^|[\\/])(documents|demo)([\\/]|$)`, required a slash or
+# end-of-string immediately *after* the name and so silently failed on the
+# most common shape of all - a path ending in the folder, which in the
+# serialized input is followed by a quote: `{"path": "/repo/documents"}`
+# never matched. The test meant to prove this check worked passed only
+# because its input also contained ".abe", which ENCRYPTED_FILE caught.
+#
+# The trailing lookahead keeps `demo-notes/`, `demos/` and `mydemo/` out: a
+# different folder name is a different folder.
+DOCUMENTS_PATH = re.compile(
+    r"(?i)(?:(?<![\w.-])(?:documents|demo)[\\/]"
+    r"|[\\/](?:documents|demo)(?![\w.-]))")
 OABE_BINARY = re.compile(r"(?i)\boabe_(setup|keygen|enc|dec)\b")
 QUOTED_SEGMENT = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 
@@ -28,9 +60,34 @@ PABEL_MCP_SERVER_NAME = "pabel"
 PABEL_CONNECTOR_MCP_SERVER_NAME = "pabel-connector"
 
 
+def _string_values(value):
+    """Every string inside a tool_input, at any depth. Only *values* are
+    yielded, never field names, which is what keeps this vendor-agnostic -
+    the same property matching a json.dumps() of the whole input used to
+    provide, without its escaping artifacts (see mentions_target)."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _string_values(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _string_values(item)
+
+
 def mentions_target(tool_input):
-    text = json.dumps(tool_input)
-    return bool(ENCRYPTED_FILE.search(text) or DOCUMENTS_PATH.search(text))
+    """True if this call names an .abe file, or a folder expected to hold
+    them.
+
+    Checks each string value separately rather than one json.dumps() of the
+    whole input: serializing re-escapes every embedded quote as \\", which
+    inserts literal backslashes into the text. DOCUMENTS_PATH treats a
+    backslash as a Windows path separator, so `git commit -m "add demo"`
+    serialized to `... \\"add demo\\""` looked exactly like the path
+    `demo\\` and was denied. Matching the raw values has no such ambiguity.
+    """
+    return any(ENCRYPTED_FILE.search(text) or DOCUMENTS_PATH.search(text)
+               for text in _string_values(tool_input))
 
 
 def touches_pabel_credential_store(tool_input):

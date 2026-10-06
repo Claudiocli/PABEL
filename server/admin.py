@@ -142,8 +142,13 @@ def cmd_bootstrap(args):
     generate_realm.main()
 
     if not args.skip_compose:
-        _say("2/6", "starting Keycloak, Postgres and the MCP server")
-        _compose("up", "-d")
+        # --build, not a bare `up`: the mcp-server image is built from this
+        # directory's Dockerfile (it compiles OpenABE for Linux), and a bare
+        # `up` reuses whatever image happens to be cached. From a clean
+        # machine the two are identical; on a second run only --build
+        # guarantees the running container matches the source tree.
+        _say("2/6", "building the MCP server image and starting all three containers")
+        _compose("up", "-d", "--build")
     else:
         _say("2/6", "skipped (--skip-compose)")
 
@@ -167,9 +172,20 @@ def cmd_bootstrap(args):
     # console" when driven from a script, and it starts a second copy of
     # every depends_on service on the way. exec reuses the container that is
     # already up and leaves nothing behind.
-    _say("6/6", "creating the ABE authority INSIDE the container")
-    _compose("exec", "-T", "mcp-server",
-             "python", "-c", "import abe; abe.setup_authority()")
+    # Creating it is a strictly first-time step. oabe_setup overwrites an
+    # existing authority without asking, and a fresh master key cannot
+    # decrypt a single document encrypted under the old one - so re-running
+    # bootstrap on a live deployment would silently invalidate every .abe
+    # file in circulation. Replacing it has to be deliberate.
+    master_public_key = AUTHORITY_DIR / "org.mpk.cpabe"
+    if master_public_key.exists():
+        _say("6/6", "ABE authority already present - left untouched. To build a "
+                    "fresh one, delete server/authority/ first; every existing "
+                    ".abe document stops decrypting.")
+    else:
+        _say("6/6", "creating the ABE authority INSIDE the container")
+        _compose("exec", "-T", "mcp-server",
+                 "python", "-c", "import abe; abe.setup_authority()")
 
     _say("done", "deployment is up. Next: `python admin.py onboard <agent-id>`")
     return 0

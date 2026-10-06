@@ -100,6 +100,15 @@ async def materialize_document(path: str, name: str = "document") -> dict:
     read_document, is enough for that - a hook normally handles it
     automatically).
 
+    A protected PDF comes back as a real PDF at `materialized_path`, rebuilt
+    to contain only the regions this user and this agent were entitled to -
+    the denied ones are absent, not covered over. Open that file normally if
+    this agent can read PDFs; `text_path` holds the same released content as
+    plain text, for agents whose file reading cannot, and for documents long
+    enough that paging through a PDF is wasteful. `result_path` points at the
+    JSON with the full section list and the denials, and `format` says which
+    kind was written. Anything else is written as JSON only.
+
     Once written, PABEL no longer governs this file: it is deleted
     automatically when the session ends, but it is NOT re-verified or kept in
     sync with the source while the session is open. Treat it as any other

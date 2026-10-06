@@ -35,10 +35,10 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   # A single shared server instance for every agent product and every
-  # installation of it (see docs/phase2-engineering-notes.md for why this
-  # replaced an earlier one-container-per-agent design): "which agent is
-  # calling" is proven per request by a real Keycloak client_credentials
-  # token (core.resolve_agent()), not by which container/URL was reached.
+  # installation of it - this replaced an earlier one-container-per-agent
+  # design, because "which agent is calling" is proven per request by a real
+  # Keycloak client_credentials token (core.resolve_agent()), not by which
+  # container or URL was reached.
   # Register an agent product (python agents_admin.py add claude-code ...),
   # create its required_role in Keycloak, then create one installation per
   # employee (python agents_admin.py create-installation claude-code ...) -
@@ -76,7 +76,7 @@ services:
     volumes:
       - ./authority:/app/authority
       - ./state:/app/state
-      - ../documents:/documents
+      - ../demo:/demo
     depends_on:
       - keycloak
       - postgres

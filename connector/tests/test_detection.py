@@ -16,8 +16,31 @@ def test_mentions_target_matches_abe_file():
     assert mentions_target({"file_path": "C:/docs/secret.abe"})
 
 
-def test_mentions_target_matches_documents_folder():
-    assert mentions_target({"pattern": "*.abe", "path": "/repo/documents"})
+def test_mentions_target_matches_a_document_folder_on_its_own():
+    """Deliberately without ".abe" anywhere in the input: this asserts the
+    folder net itself, not ENCRYPTED_FILE doing the work. Listing a folder
+    known to hold ciphertext is caught even when no file is named."""
+    assert mentions_target({"command": "ls -la /repo/documents"})
+    assert mentions_target({"command": "ls -la /repo/demo"})
+    assert mentions_target({"path": "demo/"})
+
+
+def test_mentions_target_does_not_match_a_longer_word_containing_one():
+    # The folder has to be a whole path segment - these are ordinary names
+    # and must pass through untouched.
+    assert not mentions_target({"file_path": "/repo/demo-notes/plan.md"})
+    assert not mentions_target({"file_path": "/repo/demos/plan.md"})
+    assert not mentions_target({"file_path": "/repo/mydemo/plan.md"})
+    assert not mentions_target({"file_path": "/repo/documentation/api.md"})
+
+
+def test_mentions_target_does_not_match_the_bare_word():
+    """The folder net searches the whole serialized input, so it must require
+    something path-shaped. Denying every command that merely says "demo"
+    would make a machine-wide hook unusable, and an uninstalled hook protects
+    nothing."""
+    assert not mentions_target({"command": 'git commit -m "add demo"'})
+    assert not mentions_target({"command": "echo documents"})
 
 
 def test_mentions_target_ignores_unrelated_input():

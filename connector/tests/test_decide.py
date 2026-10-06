@@ -47,8 +47,7 @@ def test_deny_credential_access_for_session_file_even_via_bash():
 
 def test_deny_hook_bypass_for_direct_internals_call(tmp_path, monkeypatch):
     """Regression test for the exact bypass found live in a real vscode
-    Copilot session (docs/phase2-engineering-notes.md, GitHub Copilot.md
-    transcript): with no hook wired, it called relay.read_document(...,
+    Copilot session: with no hook wired, it called relay.read_document(...,
     'claude-code') directly from a Bash one-liner, borrowing a different
     installation's credential. Outside this package's own source checkout
     (simulated here via tmp_path, which has no connector/src/

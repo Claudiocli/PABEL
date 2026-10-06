@@ -1,7 +1,9 @@
 """opencode's `tool.execute.before` hook.
 
-STATUS: BUILT-TO-SPEC, UNVERIFIED, with one load-bearing assumption that is
-itself unconfirmed upstream - see below and docs/known-gaps.md.
+STATUS: VERIFIED. The one load-bearing assumption below - that a message
+thrown from `tool.execute.before` reaches the model rather than only the
+human - was confirmed live on 2026-09-28. It remains observed behaviour
+rather than a documented upstream contract, so it is stated explicitly.
 
 opencode loads JS/TS plugins into its own runtime rather than invoking an
 external command from a config file, so this adapter is reached through

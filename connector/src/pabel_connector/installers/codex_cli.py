@@ -8,8 +8,8 @@ trusting the original research unverified) found a fact the original
 research missed: **Codex CLI's hooks feature is explicitly documented as
 "experimental (disabled by default, not available on Windows)"** - not a
 niche edge case, a platform this feature does not run on at all. This is
-the exact same blocking criterion already applied to Cline
-(connector/docs/known-gaps.md): employee machines can't be assumed
+the exact same blocking criterion already applied to Cline (see
+installers/cline.py): employee machines can't be assumed
 non-Windows (this project's own dev machine is Windows), so a hook
 surface unavailable there isn't a workable adapter, regardless of how good
 its (already Bash-only) coverage would be on the platforms where it does
@@ -22,7 +22,7 @@ installers/codex_family.py's docstring for the confirmed source) - so
 as directly-callable MCP tools, same as every other agent's "Direct MCP
 tools" column, just without any hook underneath it. No enforcement: a
 direct read of an encrypted document is never blocked or substituted -
-these tools only run if explicitly called. See docs/known-gaps.md.
+these tools only run if explicitly called.
 
 GLOBAL_ONLY: unlike every hook-based installer, there is no meaningful
 per-project variant here - `~/.codex/config.toml` is the one file both

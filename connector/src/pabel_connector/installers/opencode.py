@@ -1,11 +1,11 @@
 """opencode (opencode.ai) - the only agent in this package whose enforcement
 is delivered as a JS file rather than a command string in a JSON config.
 
-STATUS: BUILT-TO-SPEC, UNVERIFIED. Paths and schemas below are confirmed
-against opencode's own docs (opencode.ai/docs/config, /docs/plugins,
-/docs/mcp-servers, 2026-09); what is NOT confirmed is that a thrown message
-from `tool.execute.before` reaches the model - see adapters/opencode.py's
-"The assumption this adapter rests on" and docs/known-gaps.md.
+STATUS: VERIFIED. Paths and schemas below are confirmed against opencode's
+own docs (opencode.ai/docs/config, /docs/plugins, /docs/mcp-servers,
+2026-09), and the one assumption this rests on - that a message thrown from
+`tool.execute.before` reaches the model - was confirmed live on 2026-09-28.
+See adapters/opencode.py's "The assumption this adapter rests on".
 
 Two artifacts get written, not one:
 
@@ -157,10 +157,10 @@ def install(base_dir: Path, global_: bool = False) -> str:
         f"against opencode.ai/docs/plugins).\n"
         f"Registered mcp_local_server.py's whoami/read_document/materialize_document "
         f"tools as \"{CONNECTOR_SERVER_NAME}\" in {path}. {deployed_note}\n"
-        f"[!!] UNVERIFIED: opencode blocks a tool call by throwing, and whether the "
-        f"thrown message reaches the *model* is not confirmed upstream. Blocking "
-        f"works either way; the relayed read_document result may or may not be "
-        f"delivered. See connector/docs/known-gaps.md."
+        f"Note: opencode blocks a tool call by throwing, and the relay rests on "
+        f"that thrown message reaching the model. Confirmed live (2026-09-28), "
+        f"but it is observed behaviour rather than a documented upstream "
+        f"contract. Blocking works either way."
     )
 
 

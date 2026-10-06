@@ -4,8 +4,7 @@ Machine-wide is the DEFAULT wherever a confirmed user-level config location
 exists (installers/base.py's global_config_path()); `--dir` confines an
 install to one project and has to be asked for. Agents with no confirmed
 global location (vscode) are still rejected for --global rather than sent to
-a guessed path - the same mistake vscode's workspace path already made once
-(see docs/phase2-engineering-notes.md)."""
+a guessed path - the same mistake vscode's workspace path already made once."""
 
 from pathlib import Path
 

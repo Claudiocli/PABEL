@@ -12,9 +12,9 @@ def _clean_pabel_env(monkeypatch):
     # installers/codex_family.py reads base.SHARED_ENV_VARS from os.environ
     # at install time - without this, tests here would silently pick up
     # whatever real PABEL_* values happen to be set persistently on the
-    # machine actually running the suite (confirmed to happen in real use -
-    # see docs/phase2-engineering-notes.md), making pass/fail depend on the
-    # runner's own machine instead of what each test explicitly sets.
+    # machine actually running the suite (confirmed to happen in real use),
+    # making pass/fail depend on the runner's own machine instead of what
+    # each test explicitly sets.
     for var in base.SHARED_ENV_VARS:
         monkeypatch.delenv(var, raising=False)
 
@@ -70,7 +70,7 @@ def test_vscode_install_writes_catchall_pretooluse_hook(tmp_path):
     # .github/hooks/*.json, flat PreToolUse array - confirmed against
     # code.visualstudio.com/docs/agent-customization/hooks after the
     # original .vscode/hooks.json guess turned out to never be read by VS
-    # Code at all (see docs/phase2-engineering-notes.md).
+    # Code at all.
     INSTALLERS["vscode"].install(tmp_path)
     data = json.loads((tmp_path / ".github" / "hooks" / "pabel.json").read_text())
     entry = data["hooks"]["PreToolUse"][0]
@@ -126,7 +126,7 @@ def test_windsurf_install_writes_all_four_hook_points(tmp_path):
 
 # Gemini CLI's install/uninstall tests were removed along with the adapter
 # itself - deprecated by the vendor's own successor product ("Antigravity"),
-# deliberately not supported either. See docs/phase2-engineering-notes.md.
+# deliberately not supported either.
 
 
 def _codex_home_toml(tmp_path):
@@ -158,7 +158,7 @@ def test_codex_cli_install_captures_all_shared_env_vars_into_own_env_block(tmp_p
     # mcp_local_server.py subprocess Codex CLI spawns* - captured here so
     # nothing needs to be set in the user's own shell or the OS's
     # persistent environment for the tools to actually work (found live
-    # 2026-08 - see docs/phase2-engineering-notes.md).
+    # 2026-08).
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("PABEL_KEYCLOAK_URL", "http://localhost:8080")
     monkeypatch.setenv("PABEL_KEYCLOAK_REALM", "pabel")
@@ -312,7 +312,7 @@ def test_claude_code_install_writes_the_informational_skill(tmp_path):
     skill_path = tmp_path / ".claude" / "skills" / "pabel" / "SKILL.md"
     assert skill_path.exists()
     text = skill_path.read_text()
-    # Never mistakable for a security control - see docs/phase2-engineering-notes.md 19.2.
+    # Never mistakable for a security control: it is guidance, not a gate.
     assert "security_relevant: false" in text
     assert "grants and\nenforces nothing itself" in text
 
@@ -345,7 +345,9 @@ def test_claude_code_install_registers_both_mcp_servers(tmp_path):
 def test_gap_installers_do_not_crash_and_write_nothing(tmp_path):
     for key in ("cline", "continue-dev"):
         summary = INSTALLERS[key].install(tmp_path)
-        assert "known-gaps.md" in summary
+        # Says why there is no adapter and points at the one thing that does
+        # work (plain MCP registration), rather than failing silently.
+        assert "adapter" in summary and "MCP" in summary
         assert list(tmp_path.iterdir()) == []
 
 

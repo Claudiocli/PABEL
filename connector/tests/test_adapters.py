@@ -304,9 +304,9 @@ def test_opencode_render_deny_without_content_still_carries_the_reason():
 
 # Gemini CLI's adapter/installer were removed entirely (deprecated by the
 # vendor's own successor product, "Antigravity" - deliberately not
-# supported either; see docs/phase2-engineering-notes.md).
+# supported either).
 
 # codex_cli/chatgpt_desktop have no adapter here (see installers/codex_cli.py,
-# installers/chatgpt_desktop.py, docs/known-gaps.md) - neither product has any
-# confirmed hook/tool-interception mechanism, only MCP tool registration
+# installers/chatgpt_desktop.py) - neither product has any confirmed
+# hook/tool-interception mechanism, only MCP tool registration
 # (installers/registry.py, not this file).

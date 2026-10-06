@@ -2,8 +2,8 @@
 # compiled from source for Linux since openabe/cli's .exe files are
 # Windows-only. The four workarounds below are for build-script/
 # environment issues found while verifying this fork builds cleanly on
-# Ubuntu 24.04 - none are in the ported cryptography itself. Full
-# evidence for each is in docs/phase2-engineering-notes.md.
+# Ubuntu 24.04 - none are in the ported cryptography itself. Each is
+# explained where it appears.
 
 FROM ubuntu:24.04 AS openabe-builder
 

@@ -9,9 +9,11 @@ after reading, since Postgres (not the filesystem) is the persistent store
 for keys.
 
 Deliberately decrypt-only: encrypting/authoring a new .abe document (what
-oabe_enc would wrap) is explicitly out of scope for this project - see
-docs/known-gaps.md's "Encrypting/authoring .abe documents" section for why
-this is the company's own responsibility, not a gap in this codebase.
+oabe_enc would wrap) is explicitly out of scope for this project. Producing
+documents - choosing the policy, encrypting under it, and putting the result
+where it belongs - is the deploying company's own responsibility, with its
+own tooling, against this same authority's public key. That is a boundary
+drawn on purpose, not a gap in this codebase.
 
 The executables are looked up in PATH first, then via OPENABE_BIN_DIR (see
 .env.example) - there is no relative-path guess between this project and

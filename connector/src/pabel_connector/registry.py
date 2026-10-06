@@ -11,9 +11,10 @@ share detection/relay logic through core/, but need distinct parse/render
 pairs since each hook point's wire format differs.
 
 STATUS column mirrors each adapter module's own docstring - see
-docs/coverage-matrix.md for the full picture and sources. Only
-"claude-code" has been confirmed against a real, live install; every
-other entry is built from vendor documentation only.
+docs/coverage-matrix.md for the full picture and sources. "claude-code"
+and "opencode" are confirmed against a real, live install; "vscode" has
+relayed correctly once but cannot be made to fire dependably; every other
+entry is built from vendor documentation only.
 """
 
 from .adapters import claude_code, copilot_cli, cursor, opencode, vscode, windsurf
@@ -23,12 +24,12 @@ from .adapters import claude_code, copilot_cli, cursor, opencode, vscode, windsu
 # interception mechanism at all (Codex CLI's own hooks are additionally
 # documented as unavailable on Windows), so there's nothing for decide() to
 # dispatch to; both still get a real installers/registry.py entry for MCP
-# tool registration. See installers/codex_family.py and docs/known-gaps.md.
+# tool registration. See installers/codex_family.py.
 ADAPTERS = {
     "claude-code": claude_code,                                    # VERIFIED
-    "vscode": vscode,                                              # UNVERIFIED
+    "opencode": opencode,                                          # VERIFIED
+    "vscode": vscode,                                              # UNRELIABLE
     "copilot-cli": copilot_cli,                                    # UNVERIFIED
-    "opencode": opencode,                                          # UNVERIFIED
     "cursor:beforeReadFile": cursor.before_read_file,               # UNVERIFIED
     "cursor:beforeShellExecution": cursor.before_shell_execution,   # UNVERIFIED
     "cursor:beforeMCPExecution": cursor.before_mcp_execution,       # UNVERIFIED

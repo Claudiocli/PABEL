@@ -6,19 +6,22 @@ substitution once, before `nerdctl compose up`, so the real
 realm-org.json (with real secrets) never has to be a template and never
 has to be committed.
 
-Two kinds of secret get substituted. The demo users' passwords, and one
-client_secret per agent installation the template pre-provisions.
+What gets substituted is only the three demo users' passwords. No
+client_secret belongs in this file, or in .env: installations are created
+at runtime, one per employee, by `admin.py onboard` /
+`agents_admin.py create-installation`, which mint the Keycloak client and
+its Postgres row together.
 
-That second kind exists because Keycloak runs `start-dev` here, keeping
-its database inside the container with no volume: removing the container
-destroys every client agents_admin.py created at runtime, while the
-agent_installations rows in Postgres survive on their own volume and go
-on pointing at clients that no longer exist. Declaring the demo
-installations in the template makes the two stores agree again after any
-restart - at the cost of a fixed, .env-held secret, which is acceptable
-for a local demo and is not how a real deployment should work (there,
-installations are created at runtime, one per employee, and no
-client_secret belongs in a file at all).
+An earlier version of this template also pre-provisioned two agent
+installation clients with fixed ids and .env-held secrets, to work around
+Keycloak running `start-dev` with its database inside the container and no
+volume - removing that container destroys every client created at runtime,
+while the agent_installations rows in Postgres survive and go on pointing
+at clients that no longer exist. That worked around the symptom and
+introduced a worse problem: nothing ever created the matching Postgres
+rows, so the two clients were unusable orphans that made the from-zero
+flow ambiguous. The honest fix is to re-run `onboard` after replacing the
+Keycloak container.
 
 Usage:  python generate_realm.py
 """
@@ -32,10 +35,7 @@ SERVICE_DIR = Path(__file__).resolve().parent
 TEMPLATE = SERVICE_DIR / "realm-org.template.json"
 OUTPUT = SERVICE_DIR / "realm-org.json"
 
-PLACEHOLDERS = (
-    "ALICE_PASSWORD", "BOB_PASSWORD", "CHARLIE_PASSWORD",
-    "CLAUDE_CODE_INSTALLATION_SECRET", "OPENCODE_INSTALLATION_SECRET",
-)
+PLACEHOLDERS = ("ALICE_PASSWORD", "BOB_PASSWORD", "CHARLIE_PASSWORD")
 
 
 def main():

@@ -18,7 +18,7 @@ blocked outright, never what content a call returns - nothing that could
 substitute a blocked read the way `core/decide.py` does for a real hook.
 So, exactly like codex_cli.py, `install()` here can only register
 `whoami`/`read_document`/`materialize_document` as directly-callable MCP
-tools - zero enforcement. See docs/known-gaps.md.
+tools - zero enforcement.
 
 Kept as a separate registry entry from codex-cli (rather than one
 "install both at once" action) even though they share a file: an

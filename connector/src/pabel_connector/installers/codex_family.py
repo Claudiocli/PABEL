@@ -10,7 +10,7 @@ hook - only `approval_mode` (prompt vs. auto-execute) and `disabled_tools`
 (a deny-list), neither of which can substitute a blocked call's content. So
 `install()` here only ever registers MCP tools: zero enforcement, no
 blocking of a direct encrypted-file read. A real product limitation, not a
-shortcut - see docs/known-gaps.md.
+shortcut.
 
 They stay two registry entries with two agent_ids regardless, since an
 organization may authorize one product and not the other. Each therefore
@@ -101,7 +101,8 @@ def install_mcp_registration(agent_id: str, connector_server_name: str) -> str:
         f"No enforcement exists for this product - no hook/interception mechanism is "
         f"confirmed to exist here at all. These tools must be called explicitly; a "
         f"direct read of an encrypted document is never blocked or substituted "
-        f"automatically. See docs/known-gaps.md."
+        f"automatically. The only thing that closes this gap is not keeping "
+        f"encrypted documents on a machine where this is the only agent."
     )
 
 
