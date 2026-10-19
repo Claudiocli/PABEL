@@ -15,11 +15,26 @@ Code installation. Change either half and the section stays closed.
 
 ## Quickstart
 
-The whole path, assuming Rancher Desktop (containerd engine, so `nerdctl` is
-on PATH) and Python 3.10+. Everything below the horizontal rule explains these
-same steps in the same order.
+There are **two roles**, and which machine you are typing on decides which
+commands apply:
 
-**1. Deploy — once, on the machine that hosts PABEL.**
+| Role | Where it runs | What it is |
+|---|---|---|
+| **Server** | one machine, once per deployment | the three containers: Keycloak, PostgreSQL, the MCP server |
+| **Client** | every machine that runs an agent | `pabel-connector`: the hook, the credential, the relay |
+
+Most of the time they are the **same machine**, and every URL below stays
+`localhost`. They do not have to be: if the agent runs somewhere else, read
+[Server and agents on different machines](#server-and-agents-on-different-machines)
+before starting — three things change, and two of them fail silently.
+
+Assumes Rancher Desktop (containerd engine, so `nerdctl` is on PATH) and
+Python 3.10+. Everything below the horizontal rule explains these same steps
+in the same order.
+
+### Server side — once per deployment
+
+**1. Deploy.**
 
 ```bash
 cd server
@@ -33,22 +48,27 @@ python -m venv .venv
 The first `bootstrap` compiles OpenABE from source and is slow. Run it before
 you need it.
 
-**2. Register an agent product and create one installation — admin.**
+**2. Register an agent product and create one installation.**
 
 ```bash
 .venv/Scripts/python admin.py onboard claude-code --grant-to alice,bob
 ```
 
 This prints one `pabel-connector install …` line holding a `client_id` and a
-`client_secret`. **The secret is shown once.** Hand it over out of band.
+`client_secret`. **The secret is shown once.** Hand it over out of band — it is
+the only *secret* that has to travel from the server machine to the client one.
 
-**3. Install the enforcement — on each employee machine.**
+### Client side — on every machine that runs an agent
+
+**3. Install the enforcement.**
 
 ```bash
 pip install -e "connector[pdf]"
 ```
 
 ```powershell
+# localhost only because the server is on this same machine. If it is not,
+# every URL here is the server's address instead - e.g. http://192.168.1.27:8080
 $env:PABEL_KEYCLOAK_URL       = "http://localhost:8080"
 $env:PABEL_KEYCLOAK_REALM     = "pabel"
 $env:PABEL_KEYCLOAK_CLIENT_ID = "pabel"
@@ -325,6 +345,87 @@ MFA included. It is the *human* half of the identity check, entirely separate
 from the installation credential. **Both are required together** — neither
 substitutes for the other, and the agent sees neither.
 
+# Server and agents on different machines
+
+Nothing in the design assumes one host — the quickstart uses `localhost`
+because that is the common case, not because it is required. Three things
+change, and the first two give you no error message worth reading.
+
+**1. Point the client at the server.** On each agent machine, the four
+variables carry the server's address rather than `localhost`:
+
+```powershell
+$env:PABEL_KEYCLOAK_URL = "http://192.168.1.27:8080"
+$env:PABEL_SERVER_URL   = "http://192.168.1.27:8001/mcp"
+```
+
+**2. Tell the server which address its clients use.** This is the one that
+costs an afternoon. Keycloak stamps a token's `iss` claim with the hostname
+**the browser used to log in**, and the MCP server compares it against
+`KEYCLOAK_ISSUER_URL` with an exact string match. Log in via an IP while the
+server still expects `localhost` and every call fails with a bare 401 on a
+token that is otherwise perfectly valid. In `compose.yml`, under `mcp-server`:
+
+```yaml
+      KEYCLOAK_ISSUER_URL: http://192.168.1.27:8080
+      PABEL_PUBLIC_URL:    http://192.168.1.27:8001
+```
+
+Leave `KEYCLOAK_URL: http://keycloak:8080` alone — that is the service name on
+the compose network, which is how the container reaches Keycloak, a different
+question from how clients do.
+
+Then: **one hostname, everywhere.** If anyone logs in through `localhost` on
+the server machine while everyone else uses the IP, their tokens carry a
+different issuer and fail. Use the IP on both sides.
+
+**3. Make the ports reachable.** Two independent obstacles, and fixing one
+without the other still leaves you with a timeout:
+
+- **The published ports are bound to loopback.** On Rancher Desktop under
+  Windows, `netstat -an | findstr 8080` shows `127.0.0.1:8080` — unreachable
+  from any other machine. The `0.0.0.0:` prefix in a compose `ports:` entry
+  applies inside the WSL VM, not to what Windows exposes. The reliable fix is
+  a host-side forward (admin):
+
+  ```powershell
+  netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8080 connectaddress=127.0.0.1 connectport=8080
+  netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8001 connectaddress=127.0.0.1 connectport=8001
+  ```
+
+  It depends on the **IP Helper** service: with `iphlpsvc` stopped the rule is
+  accepted and nothing listens. Confirm with `netstat` that `0.0.0.0:8080`
+  appears before concluding anything.
+
+- **Windows Firewall blocks inbound by default**, especially with the network
+  classified as Public. Allow 8080 and 8001, scoped to the local subnet:
+
+  ```powershell
+  New-NetFirewallRule -DisplayName "PABEL-LAN" -Direction Inbound -Protocol TCP `
+    -LocalPort 8080,8001 -Action Allow -Profile Any -RemoteAddress 192.168.1.0/24
+  ```
+
+Do **not** expose 5432: only the `mcp-server` container talks to the database,
+over the compose network. And **8766 needs nothing** — it is the browser-login
+callback on the client's *own* loopback, which is why the realm registers
+`http://127.0.0.1:8766/callback`.
+
+Two more things that bite in this topology. Tokens carry `iat`/`exp`, so
+**clocks more than a few minutes apart** cause failures that look like
+anything but a clock problem. And all of this is **plain HTTP**: the bearer
+token and the installation secret cross the network in the clear, which is
+acceptable on a trusted LAN for a test and nowhere else.
+
+A quick way to tell a network problem from a PABEL one: ask the server's
+Keycloak what issuer it advertises, from the client machine.
+
+```bash
+curl http://192.168.1.27:8080/realms/pabel/.well-known/openid-configuration
+```
+
+A timeout means the ports are not reachable yet. A reply whose `issuer` does
+not match `KEYCLOAK_ISSUER_URL` means point 2 is still open.
+
 # Verifying it works
 
 `demo/` holds the encrypted fixtures and its own [README](demo/README.md),
@@ -455,3 +556,56 @@ cost more than the net gains.
 **An agent's account of what it did is not evidence.** The record is
 `server/state/audit.jsonl`. A transcript can describe a decryption that never
 happened; the audit trail cannot.
+
+# License, attribution and third-party code
+
+PABEL is licensed under the **Apache License 2.0** (see `LICENSE`).
+Copyright 2026 Claudio Lucisano.
+
+Use it, modify it, deploy it commercially. What the license asks in return,
+if you redistribute it or a derivative work: ship a copy of the license,
+mark the files you changed, keep the copyright and attribution notices that
+are already in the source, and reproduce the contents of `NOTICE` wherever
+your distribution puts its third-party notices.
+
+## How to cite
+
+PABEL is a thesis project. If you build on it or describe it, cite the thesis
+as well as the repository - `CITATION.cff` has the machine-readable form, and
+GitHub renders it as "Cite this repository" on the project page.
+
+## Third-party licenses
+
+Run-time dependencies, none of which constrain the license above:
+
+| Component | License |
+|---|---|
+| `mcp`, `PyJWT`, `anyio`, `tomlkit` | MIT |
+| `requests` | Apache-2.0 |
+| `cryptography` | Apache-2.0 OR BSD-3-Clause |
+| `psycopg[binary]` | LGPL-3.0-only |
+| Keycloak, PostgreSQL (container images) | Apache-2.0, PostgreSQL |
+
+`psycopg` is used as an unmodified library installed from PyPI, which is what
+keeps its LGPL confined to itself. Vendoring or patching it would change that.
+
+**OpenABE is AGPL-3.0-or-later, and that matters for anyone deploying this.**
+Copyright (c) 2020 Zeutro LLC. PABEL contains no OpenABE code and links against
+nothing: `server/abe.py` runs the `oabe_*` command-line tools as separate
+processes, located through `PATH` or `OPENABE_BIN_DIR`, exchanging OpenABE's own
+documented file formats. That process boundary is why this project can carry a
+different license. It is not a loophole for the deployer, though:
+`server/Dockerfile` builds OpenABE from the fork at
+<https://github.com/Claudiocli/openabe>, which stays AGPL-3.0, so publishing
+that image means distributing AGPL software - offer the fork's source, keep
+Zeutro's copyright, include the AGPL text. Zeutro's own terms also require a
+commercial license for commercial activity that does not comply with the AGPL.
+Settle that question before productizing PABEL; the Apache license here does
+not answer it for you.
+
+**PyMuPDF is AGPL-3.0 or an Artifex commercial license.** It is deliberately an
+optional extra (`pip install pabel-connector[pdf]`), needed only to rebuild a
+protected PDF into a readable one; a read works without it. Installing that
+extra is what creates an AGPL-covered combination, on the machine that installs
+it. `pypdf` (BSD-3-Clause) covers the same page-composition need if you want
+the question gone entirely.

@@ -1,0 +1,27 @@
+PABEL - Plugin ABE for LLM
+Copyright 2026 Claudio Lucisano
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+PABEL was designed and implemented by Claudio Lucisano
+(https://github.com/Claudiocli/PABEL) as the subject of his thesis,
+"PABEL: Plugin ABE for LLM - Ensuring Document Confidentiality for AI
+Agents via Attribute-Based Encryption", Universita' della Calabria,
+Dipartimento di Matematica e Informatica (DeMaCS), 2026.
+
+If you redistribute this software, or a derivative work based on it, keep
+this attribution with it. If you describe the work in a paper, report or
+product documentation, please also cite the thesis - see CITATION.cff.
+
+--------------------------------------------------------------------------
+
+PABEL invokes, but does not contain or link against, OpenABE
+(https://github.com/zeutro/openabe), Copyright (c) 2020 Zeutro LLC,
+licensed under the GNU Affero General Public License, version 3 or later.
+server/Dockerfile builds it from the fork at
+https://github.com/Claudiocli/openabe, which stays under the AGPL-3.0.
+
+Deploying PABEL therefore means complying with the AGPL for OpenABE
+itself, or obtaining a commercial license from Zeutro LLC. The Apache
+license on PABEL does not cover, and cannot waive, that obligation.
+See "Third-party licenses" in README.md.

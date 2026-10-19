@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "If you use PABEL, or build on it, please cite both this software and the thesis it comes from."
+title: "PABEL - Plugin ABE for LLM"
+abstract: >-
+  Enforcement layer that gates the documents an LLM coding agent may read
+  behind ciphertext-policy attribute-based encryption (CP-ABE). A shared MCP
+  server holds the ABE authority and decrypts per (user, agent installation);
+  an agent-agnostic connector installs the hook that routes a read through it,
+  so a document stays encrypted unless the requesting identity's attributes
+  satisfy its policy.
+type: software
+authors:
+  - family-names: Lucisano
+    given-names: Claudio
+    email: lucisanoclaudio@gmail.com
+repository-code: "https://github.com/Claudiocli/PABEL"
+license: Apache-2.0
+version: 0.1.0
+date-released: "2026-10-19"
+keywords:
+  - attribute-based encryption
+  - CP-ABE
+  - access control
+  - large language models
+  - LLM agents
+  - Model Context Protocol
+preferred-citation:
+  type: thesis
+  title: "PABEL: Plugin ABE for LLM - Ensuring Document Confidentiality for AI Agents via Attribute-Based Encryption"
+  authors:
+    - family-names: Lucisano
+      given-names: Claudio
+  institution:
+    name: "Universita' della Calabria"
+  department: "Dipartimento di Matematica e Informatica (DeMaCS)"
+  thesis-type: "Tesi di Laurea Magistrale in Informatica"
+  year: 2026
