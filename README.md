@@ -68,7 +68,7 @@ pip install -e "connector[pdf]"
 
 ```powershell
 # localhost only because the server is on this same machine. If it is not,
-# every URL here is the server's address instead - e.g. http://192.168.1.27:8080
+# every URL here is the server's address instead - e.g. http://<server-ip>:8080
 $env:PABEL_KEYCLOAK_URL       = "http://localhost:8080"
 $env:PABEL_KEYCLOAK_REALM     = "pabel"
 $env:PABEL_KEYCLOAK_CLIENT_ID = "pabel"
@@ -355,8 +355,8 @@ change, and the first two give you no error message worth reading.
 variables carry the server's address rather than `localhost`:
 
 ```powershell
-$env:PABEL_KEYCLOAK_URL = "http://192.168.1.27:8080"
-$env:PABEL_SERVER_URL   = "http://192.168.1.27:8001/mcp"
+$env:PABEL_KEYCLOAK_URL = "http://<server-ip>:8080"
+$env:PABEL_SERVER_URL   = "http://<server-ip>:8001/mcp"
 ```
 
 **2. Tell the server which address its clients use.** This is the one that
@@ -367,8 +367,8 @@ server still expects `localhost` and every call fails with a bare 401 on a
 token that is otherwise perfectly valid. In `compose.yml`, under `mcp-server`:
 
 ```yaml
-      KEYCLOAK_ISSUER_URL: http://192.168.1.27:8080
-      PABEL_PUBLIC_URL:    http://192.168.1.27:8001
+      KEYCLOAK_ISSUER_URL: http://<server-ip>:8080
+      PABEL_PUBLIC_URL:    http://<server-ip>:8001
 ```
 
 Leave `KEYCLOAK_URL: http://keycloak:8080` alone — that is the service name on
@@ -420,7 +420,7 @@ A quick way to tell a network problem from a PABEL one: ask the server's
 Keycloak what issuer it advertises, from the client machine.
 
 ```bash
-curl http://192.168.1.27:8080/realms/pabel/.well-known/openid-configuration
+curl http://<server-ip>:8080/realms/pabel/.well-known/openid-configuration
 ```
 
 A timeout means the ports are not reachable yet. A reply whose `issuer` does
