@@ -1,5 +1,13 @@
 .claude/settings.local.json
 /.mcp.json
+
+# Agent configs that `pabel-connector install` writes into whatever project it
+# is run in. They hold an absolute path to the interpreter on that machine, so
+# a committed copy is both a leak and broken for everyone else. Regenerate
+# them locally instead of versioning them - same reason /.mcp.json is here.
+/.cursor/hooks.json
+/.github/hooks/pabel.json
+/.vscode/mcp.json
 __pycache__/
 .pytest_cache/
 *.egg-info/
