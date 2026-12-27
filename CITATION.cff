@@ -12,7 +12,6 @@ type: software
 authors:
   - family-names: Lucisano
     given-names: Claudio
-    email: lucisanoclaudio@gmail.com
 repository-code: "https://github.com/Claudiocli/PABEL"
 license: Apache-2.0
 version: 0.1.0
